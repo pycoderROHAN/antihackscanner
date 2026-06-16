@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AK Anti-Hack Scanner</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:#0d1117;color:#c9d1d9;min-height:100vh;}
+
+  /* HEADER */
+  .header{background:#161b22;border-bottom:1px solid #30363d;padding:14px 24px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:100;}
+  .header-logo{width:36px;height:36px;background:linear-gradient(135deg,#7c3aed,#4f46e5);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;}
+  .header h1{font-size:18px;font-weight:600;color:#f0f6fc;letter-spacing:-0.3px;}
+  .header p{font-size:12px;color:#8b949e;margin-top:1px;}
+  .header-right{margin-left:auto;display:flex;align-items:center;gap:10px;}
+  #scan-status{font-size:12px;padding:4px 12px;border-radius:20px;background:#21262d;border:1px solid #30363d;color:#8b949e;}
+
+  /* MAIN LAYOUT */
+  .container{display:grid;grid-template-columns:1fr 1fr;gap:0;height:calc(100vh - 65px);}
+
+  /* LEFT PANEL */
+  .left-panel{border-right:1px solid #30363d;display:flex;flex-direction:column;}
+  .panel-header{background:#161b22;border-bottom:1px solid #30363d;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;}
+  .panel-title{font-size:13px;font-weight:500;color:#8b949e;display:flex;align-items:center;gap:6px;}
+  .dot{width:8px;height:8px;border-radius:50%;}
+  .dot-red{background:#ff5f57;}
+  .dot-yellow{background:#febc2e;}
+  .dot-green{background:#28c840;}
+  .code-area{flex:1;position:relative;}
+  #code-input{width:100%;height:100%;background:#0d1117;border:none;outline:none;color:#c9d1d9;font-family:'Cascadia Code','Fira Code','Consolas',monospace;font-size:13px;line-height:1.6;padding:16px;resize:none;tab-size:2;}
+  #code-input::placeholder{color:#484f58;}
+  .btn-row{padding:12px 16px;background:#161b22;border-top:1px solid #30363d;display:flex;gap:8px;flex-wrap:wrap;}
+  .btn{padding:7px 16px;font-size:13px;font-weight:500;border-radius:6px;border:none;cursor:pointer;display:flex;align-items:center;gap:6px;transition:all 0.15s;}
+  .btn-primary{background:#238636;color:#fff;}
+  .btn-primary:hover{background:#2ea043;}
+  .btn-primary:active{transform:scale(0.97);}
+  .btn-secondary{background:#21262d;color:#c9d1d9;border:1px solid #30363d;}
+  .btn-secondary:hover{background:#30363d;}
+  .btn-danger{background:#21262d;color:#f85149;border:1px solid #30363d;}
+  .btn-danger:hover{background:#2c1a1a;}
+  .spinner{width:14px;height:14px;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:spin 0.7s linear infinite;display:none;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  /* RIGHT PANEL */
+  .right-panel{display:flex;flex-direction:column;overflow:hidden;}
+  .results-header{background:#161b22;border-bottom:1px solid #30363d;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;}
+
+  /* SUMMARY CARDS */
+  .summary-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:#30363d;border-bottom:1px solid #30363d;}
+  .summary-card{background:#0d1117;padding:12px;text-align:center;}
+  .summary-card .num{font-size:22px;font-weight:600;line-height:1;}
+  .summary-card .lbl{font-size:11px;color:#8b949e;margin-top:3px;}
+  .num-total{color:#f0f6fc;}
+  .num-critical{color:#f85149;}
+  .num-high{color:#d29922;}
+  .num-medium{color:#388bfd;}
+  .num-low{color:#3fb950;}
+
+  /* RESULTS LIST */
+  .results-scroll{flex:1;overflow-y:auto;padding:12px;}
+  .results-scroll::-webkit-scrollbar{width:6px;}
+  .results-scroll::-webkit-scrollbar-track{background:transparent;}
+  .results-scroll::-webkit-scrollbar-thumb{background:#30363d;border-radius:3px;}
+
+  /* VULN CARD */
+  .vuln-card{background:#161b22;border-radius:8px;border:1px solid #30363d;margin-bottom:10px;overflow:hidden;}
+  .vuln-card-header{padding:10px 14px;display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;}
+  .vuln-card-header:hover{background:#1c2128;}
+  .sev-badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px;}
+  .sev-critical{background:#3d1818;color:#f85149;border:1px solid #f8514966;}
+  .sev-high{background:#2d2008;color:#d29922;border:1px solid #d2992266;}
+  .sev-medium{background:#0d1f45;color:#388bfd;border:1px solid #388bfd66;}
+  .sev-low{background:#0d2918;color:#3fb950;border:1px solid #3fb95066;}
+  .vuln-name{font-size:13px;font-weight:600;color:#f0f6fc;flex:1;}
+  .vuln-count{font-size:12px;color:#8b949e;}
+  .chevron{font-size:12px;color:#8b949e;transition:transform 0.2s;}
+  .vuln-body{display:none;border-top:1px solid #30363d;}
+  .vuln-body.open{display:block;}
+  .hit-item{padding:8px 14px;border-bottom:1px solid #21262d;display:flex;align-items:flex-start;gap:10px;}
+  .hit-item:last-child{border-bottom:none;}
+  .line-num{font-size:11px;color:#8b949e;font-family:monospace;min-width:52px;padding-top:1px;}
+  .hit-code{font-size:12px;font-family:'Cascadia Code','Fira Code',monospace;color:#e6edf3;background:#0d1117;padding:3px 8px;border-radius:4px;word-break:break-all;flex:1;}
+  .vuln-fix{padding:10px 14px;background:#0d1117;border-top:1px solid #30363d;}
+  .fix-label{font-size:11px;font-weight:600;color:#3fb950;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;}
+  .fix-text{font-size:12px;color:#8b949e;line-height:1.5;}
+
+  /* EMPTY STATE */
+  .empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#8b949e;gap:12px;padding:40px;}
+  .empty-icon{font-size:48px;opacity:0.3;}
+  .empty-title{font-size:15px;font-weight:500;color:#c9d1d9;}
+  .empty-desc{font-size:13px;text-align:center;max-width:280px;line-height:1.5;}
+
+  /* SAFE STATE */
+  .safe-state{margin:16px;background:#0d2918;border:1px solid #3fb95044;border-radius:8px;padding:24px;text-align:center;}
+  .safe-icon{font-size:40px;margin-bottom:8px;}
+  .safe-title{font-size:16px;font-weight:600;color:#3fb950;margin-bottom:4px;}
+  .safe-desc{font-size:13px;color:#8b949e;}
+
+  /* EXTENSIONS PANEL */
+  .ext-section{border-top:1px solid #30363d;padding:12px;}
+  .ext-title{font-size:12px;font-weight:600;color:#8b949e;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+  .ext-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .ext-card{background:#161b22;border:1px solid #30363d;border-radius:6px;padding:8px 10px;}
+  .ext-name{font-size:12px;font-weight:600;color:#c9d1d9;margin-bottom:2px;}
+  .ext-desc{font-size:11px;color:#8b949e;margin-bottom:4px;}
+  .ext-cmd{font-size:10px;font-family:monospace;background:#0d1117;color:#79c0ff;padding:2px 6px;border-radius:3px;display:inline-block;}
+
+  /* LINE HIGHLIGHT in textarea (fake) */
+  .stats-bar{padding:6px 16px;background:#161b22;border-top:1px solid #30363d;display:flex;gap:16px;font-size:11px;color:#8b949e;}
+
+  /* TOOLTIP */
+  .tooltip{position:relative;}
+  .tooltip:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#1c2128;border:1px solid #30363d;color:#c9d1d9;font-size:11px;padding:4px 8px;border-radius:4px;white-space:nowrap;pointer-events:none;z-index:999;}
+
+  @media(max-width:768px){
+    .container{grid-template-columns:1fr;height:auto;}
+    .left-panel{height:50vh;}
+    .right-panel{height:auto;}
+    .ext-grid{grid-template-columns:1fr;}
+    .summary-grid{grid-template-columns:repeat(3,1fr);}
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-logo">🛡️</div>
+  <div>
+    <h1>AK Anti-Hack Scanner</h1>
+    <p>VS Code Security Vulnerability Detector</p>
+  </div>
+  <div class="header-right">
+    <span id="scan-status">⬤ Ready</span>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- LEFT: CODE INPUT -->
+  <div class="left-panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <span class="dot dot-red"></span>
+        <span class="dot dot-yellow"></span>
+        <span class="dot dot-green"></span>
+        &nbsp; code-editor.js
+      </div>
+      <span style="font-size:11px;color:#8b949e;" id="char-count">0 lines</span>
+    </div>
+
+    <div class="code-area">
+      <textarea id="code-input"
+        placeholder="// Apna code yahan paste karo
+// JS, Python, PHP, Java, sab supported hai
+//
+// Example vulnerabilities jo detect hogi:
+//   eval(userInput)              → Code Injection
+//   password = 'admin123'        → Hardcoded Secret
+//   innerHTML = req.body.msg     → XSS
+//   'SELECT * FROM users WHERE name='+user  → SQL Injection
+//   fetch('http://api.site.com') → Insecure HTTP
+//
+// Ya 'Demo' button dabao ready example ke liye!"
+        spellcheck="false"
+        oninput="updateLineCount()"
+      ></textarea>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="scanCode()">
+        <div class="spinner" id="scan-spinner"></div>
+        <span id="scan-btn-text">🔍 Scan Karo</span>
+      </button>
+      <button class="btn btn-secondary" onclick="loadDemo()">📂 Demo Code</button>
+      <button class="btn btn-secondary" onclick="loadDemo2()">📂 Demo 2</button>
+      <button class="btn btn-danger" onclick="clearAll()">🗑 Clear</button>
+    </div>
+
+    <div class="stats-bar">
+      <span id="stat-lines">Lines: 0</span>
+      <span id="stat-chars">Chars: 0</span>
+      <span id="stat-lang">Language: Auto-detect</span>
+    </div>
+  </div>
+
+  <!-- RIGHT: RESULTS -->
+  <div class="right-panel">
+    <div class="results-header">
+      <div class="panel-title">🔬 Scan Results</div>
+      <span id="result-summary" style="font-size:12px;color:#8b949e;"></span>
+    </div>
+
+    <div class="summary-grid" id="summary-grid" style="display:none;">
+      <div class="summary-card"><div class="num num-total" id="s-total">0</div><div class="lbl">Total</div></div>
+      <div class="summary-card"><div class="num num-critical" id="s-critical">0</div><div class="lbl">Critical</div></div>
+      <div class="summary-card"><div class="num num-high" id="s-high">0</div><div class="lbl">High</div></div>
+      <div class="summary-card"><div class="num num-medium" id="s-medium">0</div><div class="lbl">Medium</div></div>
+      <div class="summary-card"><div class="num num-low" id="s-low">0</div><div class="lbl">Low</div></div>
+    </div>
+
+    <div class="results-scroll" id="results-scroll">
+      <div class="empty-state" id="empty-state">
+        <div class="empty-icon">🔐</div>
+        <div class="empty-title">Code scan karne ke liye ready</div>
+        <div class="empty-desc">Left side mein apna code paste karo aur "Scan Karo" button dabao.</div>
+      </div>
+    </div>
+
+    <div class="ext-section">
+      <div class="ext-title">📦 VS Code Extensions — Install karo</div>
+      <div class="ext-grid">
+        <div class="ext-card">
+          <div class="ext-name">🔒 Snyk Security</div>
+          <div class="ext-desc">Real-time vulnerability scan</div>
+          <div class="ext-cmd">ext install snyk-security</div>
+        </div>
+        <div class="ext-card">
+          <div class="ext-name">📡 SonarLint</div>
+          <div class="ext-desc">Code quality + security linting</div>
+          <div class="ext-cmd">ext install SonarSource.sonarlint</div>
+        </div>
+        <div class="ext-card">
+          <div class="ext-name">🔑 GitGuardian</div>
+          <div class="ext-desc">API key / secret leak detector</div>
+          <div class="ext-cmd">ext install gitguardian.gitguardian</div>
+        </div>
+        <div class="ext-card">
+          <div class="ext-name">⚡ ESLint</div>
+          <div class="ext-desc">JS/TS security rules</div>
+          <div class="ext-cmd">ext install dbaeumer.vscode-eslint</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ============================
+// VULNERABILITY RULES DATABASE
+// ============================
+const VULN_RULES = [
+  {
+    id: 'xss',
+    name: 'XSS — Cross-Site Scripting',
+    sev: 'critical',
+    icon: '💉',
+    desc: 'User input directly HTML mein inject hoti hai — attacker malicious script chala sakta hai.',
+    fix: 'innerHTML ki jagah textContent use karo. DOMPurify se sanitize karo. React mein dangerouslySetInnerHTML avoid karo.',
+    patterns: [
+      /\.innerHTML\s*=/gi,
+      /document\.write\s*\(/gi,
+      /\.outerHTML\s*=/gi,
+      /\.insertAdjacentHTML\s*\(/gi,
+      /dangerouslySetInnerHTML\s*=/gi,
+      /\$\([^)]+\)\.html\s*\(/gi,
+      /v-html\s*=/gi,
+    ]
+  },
+  {
+    id: 'sqli',
+    name: 'SQL Injection',
+    sev: 'critical',
+    icon: '🗄️',
+    desc: 'User input directly SQL query mein hai — attacker database dump kar sakta hai.',
+    fix: 'Parameterized queries use karo: db.query("SELECT * FROM users WHERE id = ?", [userId]). ORM (Sequelize/Prisma) recommend kiya jata hai.',
+    patterns: [
+      /["'`]\s*\+\s*(req|request|user|input|param|body|query)/gi,
+      /\$\{.*(req|user|id|name|email|param|input)\}/gi,
+      /query\s*\(\s*["'`][^"'`]*["'`]\s*\+/gi,
+      /execute\s*\(\s*["'`][^"'`]*["'`]\s*\+/gi,
+      /raw\s*\(\s*["'`][^"'`]*["'`]\s*\+/gi,
+      /cursor\.execute\s*\([^,)]*%/gi,
+      /mysql_query\s*\(\s*["'"][^"']*["'"]\s*\./gi,
+    ]
+  },
+  {
+    id: 'eval',
+    name: 'Code Injection — eval/exec',
+    sev: 'critical',
+    icon: '💣',
+    desc: 'eval() ya exec() se user-controlled code execute ho sakta hai — server takeover possible.',
+    fix: 'eval() kabhi mat use karo. new Function() bhi avoid karo. JSON.parse() use karo string parsing ke liye. Child_process mein user input kabhi mat dalo.',
+    patterns: [
+      /\beval\s*\(/gi,
+      /new\s+Function\s*\(/gi,
+      /setTimeout\s*\(\s*["'`]/gi,
+      /setInterval\s*\(\s*["'`]/gi,
+      /exec\s*\(\s*(req|user|input|cmd|command)/gi,
+      /execSync\s*\(\s*(req|user|input|cmd|command)/gi,
+      /spawn\s*\(\s*(req|user|input)/gi,
+      /os\.system\s*\(/gi,
+      /subprocess\.call\s*\(/gi,
+      /popen\s*\(/gi,
+    ]
+  },
+  {
+    id: 'hardcoded',
+    name: 'Hardcoded Secrets / Credentials',
+    sev: 'critical',
+    icon: '🔑',
+    desc: 'Passwords ya API keys code mein hain — git mein push hone par publicly visible ho jate hain.',
+    fix: 'Secrets ko .env file mein rakho. process.env.SECRET_KEY use karo. .gitignore mein .env add karo. Vault/AWS Secrets Manager use karo production mein.',
+    patterns: [
+      /password\s*[=:]\s*["'][^"']{3,}["']/gi,
+      /passwd\s*[=:]\s*["'][^"']{3,}["']/gi,
+      /secret\s*[=:]\s*["'][^"']{5,}["']/gi,
+      /api[_-]?key\s*[=:]\s*["'][^"']{5,}["']/gi,
+      /auth[_-]?token\s*[=:]\s*["'][^"']{10,}["']/gi,
+      /private[_-]?key\s*[=:]\s*["'][^"']{5,}["']/gi,
+      /access[_-]?token\s*[=:]\s*["'][^"']{10,}["']/gi,
+      /sk-[a-zA-Z0-9]{20,}/g,
+      /AKIA[0-9A-Z]{16}/g,
+      /ghp_[a-zA-Z0-9]{36}/g,
+      /mongodb\+srv:\/\/[^@]+:[^@]+@/gi,
+    ]
+  },
+  {
+    id: 'path_traversal',
+    name: 'Path Traversal',
+    sev: 'high',
+    icon: '📁',
+    desc: '../../../etc/passwd jaise paths se attacker server ke kisi bhi file tak pahunch sakta hai.',
+    fix: 'path.resolve() se actual path nikalo aur check karo ki woh allowed directory ke andar hai. User input se path mat banao.',
+    patterns: [
+      /\.\.\//gi,
+      /\.\.\\+/gi,
+      /readFile\s*\(\s*(req|user|input|param)/gi,
+      /readFileSync\s*\(\s*(req|user|input|param)/gi,
+      /__dirname\s*\+[^,\n]*?(req|user|input)/gi,
+      /path\.join\s*\([^)]*?(req|user|input)/gi,
+      /open\s*\(\s*(req|user|f|file|path)/gi,
+    ]
+  },
+  {
+    id: 'csrf',
+    name: 'Missing CSRF Protection',
+    sev: 'high',
+    icon: '🌐',
+    desc: 'POST routes bina CSRF token ke — attacker dusre site se user ke naam pe action karwa sakta hai.',
+    fix: 'csurf middleware use karo Node.js mein. Django mein {% csrf_token %} use karo. SameSite=Strict cookies set karo.',
+    patterns: [
+      /app\.post\s*\(\s*["'][^"']+["']\s*,\s*(?!.*(?:csrf|verify|auth|token|middleware))[^{]*\{/gi,
+      /router\.post\s*\(\s*["'][^"']+["']\s*,\s*(?!.*(?:csrf|verify|auth|token))[^{]*\{/gi,
+      /app\.delete\s*\(\s*["'][^"']+["']\s*,\s*(?!.*(?:csrf|verify|auth))[^{]*\{/gi,
+    ]
+  },
+  {
+    id: 'insecure_http',
+    name: 'Insecure HTTP (non-HTTPS)',
+    sev: 'high',
+    icon: '🔓',
+    desc: 'HTTP use karne se data plaintext mein transfer hota hai — man-in-the-middle attack possible.',
+    fix: 'Production mein hamesha HTTPS use karo. HSTS header lagao. HTTP_TO_HTTPS redirect karo.',
+    patterns: [
+      /fetch\s*\(\s*["']http:\/\/(?!localhost|127\.0\.0\.1|0\.0\.0\.0)/gi,
+      /axios\.\w+\s*\(\s*["']http:\/\/(?!localhost|127\.)/gi,
+      /http\.get\s*\(\s*["']http:\/\/(?!localhost|127\.)/gi,
+      /requests\.(get|post|put)\s*\(\s*["']http:\/\/(?!localhost|127\.)/gi,
+      /url\s*=\s*["']http:\/\/(?!localhost|127\.)/gi,
+    ]
+  },
+  {
+    id: 'no_rate_limit',
+    name: 'No Rate Limiting on Auth Routes',
+    sev: 'medium',
+    icon: '⚡',
+    desc: 'Login/register endpoints bina rate limit ke — brute force attack possible.',
+    fix: 'express-rate-limit use karo. Login attempts ko 5/minute limit karo. Account lockout implement karo.',
+    patterns: [
+      /app\.post\s*\(\s*["']\/login["']/gi,
+      /app\.post\s*\(\s*["']\/signin["']/gi,
+      /app\.post\s*\(\s*["']\/register["']/gi,
+      /router\.post\s*\(\s*["']\/login["']/gi,
+      /router\.post\s*\(\s*["']\/register["']/gi,
+      /@app\.route\s*\(\s*["']\/login["']/gi,
+    ]
+  },
+  {
+    id: 'weak_crypto',
+    name: 'Weak Cryptography',
+    sev: 'medium',
+    icon: '🔐',
+    desc: 'MD5/SHA1 se passwords hash karna insecure hai — rainbow tables se easily crack ho jata hai.',
+    fix: 'bcrypt ya argon2 use karo password hashing ke liye. Min 10 rounds raho. MD5/SHA1 kabhi passwords ke liye mat use karo.',
+    patterns: [
+      /md5\s*\(/gi,
+      /sha1\s*\(/gi,
+      /createHash\s*\(\s*["']md5["']\)/gi,
+      /createHash\s*\(\s*["']sha1["']\)/gi,
+      /hashlib\.md5\s*\(/gi,
+      /hashlib\.sha1\s*\(/gi,
+      /Math\.random\s*\(\s*\).*(?:token|secret|key|password)/gi,
+    ]
+  },
+  {
+    id: 'open_cors',
+    name: 'Open CORS Policy',
+    sev: 'medium',
+    icon: '🌍',
+    desc: 'CORS * se koi bhi website aapke API ko access kar sakti hai — data theft possible.',
+    fix: 'Specific origins whitelist karo: cors({ origin: ["https://yourapp.com"] }). Production mein * kabhi mat use karo.',
+    patterns: [
+      /cors\s*\(\s*\{[^}]*origin\s*:\s*["']\*["']/gi,
+      /Access-Control-Allow-Origin['":\s]+\*/gi,
+      /res\.header\s*\(\s*["']Access-Control-Allow-Origin["']\s*,\s*["']\*["']\)/gi,
+      /response\.headers\s*\[\s*["']Access-Control-Allow-Origin["']\s*\]\s*=\s*["']\*["']/gi,
+    ]
+  },
+  {
+    id: 'sensitive_log',
+    name: 'Sensitive Data Logging',
+    sev: 'medium',
+    icon: '📋',
+    desc: 'Passwords ya tokens logs mein print hona — log files se data leak ho sakta hai.',
+    fix: 'Sensitive fields log mat karo. Winston logger use karo with log levels. Production mein debug logs band karo.',
+    patterns: [
+      /console\.log\s*\([^)]*(?:password|passwd|secret|token|api.?key)/gi,
+      /console\.log\s*\([^)]*req\.body/gi,
+      /print\s*\([^)]*(?:password|secret|token)/gi,
+      /logging\.\w+\s*\([^)]*(?:password|secret|token)/gi,
+      /logger\.\w+\s*\([^)]*(?:password|secret|token)/gi,
+    ]
+  },
+  {
+    id: 'xxe',
+    name: 'XXE — XML External Entity',
+    sev: 'medium',
+    icon: '📄',
+    desc: 'External XML entities se attacker server files read kar sakta hai ya SSRF kar sakta hai.',
+    fix: 'XML parser mein external entities disable karo. libxmljs mein noent: false set karo. JSON prefer karo XML ke upar.',
+    patterns: [
+      /parseXML\s*\(/gi,
+      /xml2js\s*\./gi,
+      /DOMParser\s*\(\s*\)/gi,
+      /XMLParser\s*\(\s*\)/gi,
+      /parseString\s*\(/gi,
+      /etree\.fromstring\s*\(/gi,
+    ]
+  },
+  {
+    id: 'nosql_injection',
+    name: 'NoSQL Injection',
+    sev: 'high',
+    icon: '💾',
+    desc: 'MongoDB queries mein user input directly dalne se authentication bypass ya data leak ho sakta hai.',
+    fix: 'User input ko validate karo. mongoose-sanitize use karo. $where operator avoid karo. Input mein $ aur . check karo.',
+    patterns: [
+      /\$where\s*:/gi,
+      /findOne\s*\(\s*\{[^}]*req\.(body|query|params)/gi,
+      /find\s*\(\s*\{[^}]*req\.(body|query|params)/gi,
+      /aggregate\s*\(\s*\[[^\]]*req\.(body|query)/gi,
+    ]
+  },
+  {
+    id: 'open_redirect',
+    name: 'Open Redirect',
+    sev: 'low',
+    icon: '↪️',
+    desc: 'User-controlled URL pe redirect karna phishing attacks ke liye use ho sakta hai.',
+    fix: 'Redirect URLs ko whitelist se validate karo. Relative paths hi accept karo. req.query.redirect ko directly mat use karo.',
+    patterns: [
+      /res\.redirect\s*\(\s*req\.(query|body|params)/gi,
+      /location\.href\s*=\s*[^"'][^;]*(req|user|input|param)/gi,
+      /window\.location\s*=\s*[^"'][^;]*(req|user|input)/gi,
+      /return redirect\s*\(\s*request\.(GET|POST)/gi,
+    ]
+  },
+  {
+    id: 'insecure_cookie',
+    name: 'Insecure Cookie Settings',
+    sev: 'low',
+    icon: '🍪',
+    desc: 'HttpOnly/Secure flags ke bina cookies JavaScript se read ho sakti hain ya HTTP pe jati hain.',
+    fix: 'Cookies mein httpOnly: true, secure: true, sameSite: "strict" set karo. Session cookies ke liye zaroor.',
+    patterns: [
+      /cookie\s*\([^)]*(?!httpOnly|secure)/gi,
+      /res\.cookie\s*\([^)]*\)/gi,
+      /Set-Cookie:[^;\n]*(?!HttpOnly)/gi,
+    ]
+  },
+  {
+    id: 'debug_mode',
+    name: 'Debug Mode in Production',
+    sev: 'low',
+    icon: '🐛',
+    desc: 'DEBUG=True ya verbose errors se attacker ko sensitive stack traces milte hain.',
+    fix: 'Production mein DEBUG=False karo. Error messages generic rakhao. NODE_ENV=production set karo.',
+    patterns: [
+      /DEBUG\s*=\s*True/gi,
+      /debug\s*:\s*true/gi,
+      /app\.run\s*\([^)]*debug\s*=\s*True/gi,
+      /app\.set\s*\(\s*["']env["']\s*,\s*["']development["']\)/gi,
+    ]
+  },
+];
+
+// ============================
+// DEMO CODE SAMPLES
+// ============================
+const DEMO_CODE_1 = `// ⚠️ DEMO: Vulnerable Node.js/Express Code
+// (Ye code sirf demo ke liye hai - real app mein aise mat karo!)
+
+const express = require('express');
+const mysql = require('mysql');
+const app = express();
+
+// ❌ Hardcoded credentials
+const DB_PASSWORD = "admin@123";
+const API_KEY = "sk-abcdefghijklmnopqrstuvwxyz12345";
+const SECRET_TOKEN = "mysecrettoken2024";
+
+// ❌ No rate limiting on login
+app.post('/login', (req, res) => {
+  const username = req.body.username;
+  const password = req.body.password;
+  
+  // ❌ SQL Injection - user input directly in query
+  const query = "SELECT * FROM users WHERE name = '" + username + "'";
+  db.query(query, (err, result) => {
+    
+    // ❌ Sensitive data logging
+    console.log("Login attempt with password:", password);
+    
+    // ❌ Eval - code injection risk
+    eval(req.body.customCode);
+    
+    // ❌ XSS - innerHTML with user data
+    document.innerHTML = req.query.message;
+    
+    res.json(result);
+  });
+});
+
+// ❌ Open CORS
+app.use(cors({ origin: '*' }));
+
+// ❌ HTTP instead of HTTPS
+fetch("http://api.payment-gateway.com/charge", {
+  method: 'POST',
+  body: JSON.stringify({ amount: 100 })
+});
+
+// ❌ Path traversal
+app.get('/file', (req, res) => {
+  const file = req.query.name;
+  fs.readFile(req.query.path, (err, data) => {
+    res.send(data);
+  });
+});
+
+// ❌ Weak password hashing
+const hashedPass = md5(password);
+const hash2 = sha1(userPass);
+
+// ❌ Debug mode on
+app.set('env', 'development');
+const DEBUG = True;`;
+
+const DEMO_CODE_2 = `# ⚠️ DEMO: Vulnerable Python/Flask Code
+
+from flask import Flask, request, redirect
+import hashlib, subprocess, os
+
+app = Flask(__name__)
+
+# ❌ Hardcoded secrets
+SECRET_KEY = "flask-secret-key-2024"
+DB_PASSWORD = "root123"
+API_TOKEN = "eyJhbGciOiJIUzI1NiJ9.abc123def456"
+
+# ❌ No rate limit on login
+@app.route('/login', methods=['POST'])
+def login():
+    username = request.form['username']
+    
+    # ❌ SQL Injection
+    query = "SELECT * FROM users WHERE username = '%s'" % username
+    cursor.execute(query)
+    
+    # ❌ Command injection
+    os.system(request.form['cmd'])
+    subprocess.call(request.args.get('command'))
+    
+    # ❌ MD5 password hashing
+    hashed = hashlib.md5(password.encode()).hexdigest()
+    hashed2 = hashlib.sha1(secret.encode()).hexdigest()
+
+@app.route('/file')
+def get_file():
+    # ❌ Path traversal
+    filename = request.args.get('name')
+    f = open(filename, 'r')
+    return f.read()
+
+@app.route('/redirect')
+def do_redirect():
+    # ❌ Open redirect
+    url = request.GET['next']
+    return redirect(url)
+
+# ❌ Debug mode
+app.run(debug=True)
+
+# ❌ Sensitive logging
+import logging
+logging.info("User password: " + password)
+logging.debug("Secret token: " + token)`;
+
+// ============================
+// SCANNER LOGIC
+// ============================
+function updateLineCount() {
+  const code = document.getElementById('code-input').value;
+  const lines = code.split('\n').length;
+  const chars = code.length;
+  document.getElementById('stat-lines').textContent = 'Lines: ' + lines;
+  document.getElementById('stat-chars').textContent = 'Chars: ' + chars;
+  document.getElementById('char-count').textContent = lines + ' lines';
+  // Detect language
+  let lang = 'Auto-detect';
+  if (/import\s+\w+|from\s+\w+\s+import|def\s+\w+\s*\(|print\s*\(/.test(code)) lang = 'Python';
+  else if (/require\s*\(|const\s+\w+\s*=|=>|async\s+function/.test(code)) lang = 'JavaScript';
+  else if (/<\?php/.test(code)) lang = 'PHP';
+  else if (/public\s+class|import\s+java/.test(code)) lang = 'Java';
+  document.getElementById('stat-lang').textContent = 'Language: ' + lang;
+}
+
+function loadDemo() {
+  document.getElementById('code-input').value = DEMO_CODE_1;
+  updateLineCount();
+}
+
+function loadDemo2() {
+  document.getElementById('code-input').value = DEMO_CODE_2;
+  updateLineCount();
+}
+
+function clearAll() {
+  document.getElementById('code-input').value = '';
+  document.getElementById('results-scroll').innerHTML = `
+    <div class="empty-state" id="empty-state">
+      <div class="empty-icon">🔐</div>
+      <div class="empty-title">Code scan karne ke liye ready</div>
+      <div class="empty-desc">Left side mein apna code paste karo aur "Scan Karo" button dabao.</div>
+    </div>`;
+  document.getElementById('summary-grid').style.display = 'none';
+  document.getElementById('result-summary').textContent = '';
+  document.getElementById('scan-status').textContent = '⬤ Ready';
+  document.getElementById('scan-status').style.color = '';
+  updateLineCount();
+}
+
+function scanCode() {
+  const code = document.getElementById('code-input').value.trim();
+  if (!code) { alert('Pehle code paste karo ya Demo button dabao!'); return; }
+
+  // Show scanning state
+  const btn = document.getElementById('scan-btn-text');
+  const spinner = document.getElementById('scan-spinner');
+  btn.textContent = ' Scanning...';
+  spinner.style.display = 'inline-block';
+  document.getElementById('scan-status').textContent = '⬤ Scanning...';
+  document.getElementById('scan-status').style.color = '#d29922';
+
+  setTimeout(() => {
+    const lines = code.split('\n');
+    const found = [];
+
+    VULN_RULES.forEach(rule => {
+      const hits = [];
+      rule.patterns.forEach(pattern => {
+        lines.forEach((line, i) => {
+          pattern.lastIndex = 0;
+          if (pattern.test(line)) {
+            const trimmed = line.trim();
+            if (trimmed && !trimmed.startsWith('//') && !trimmed.startsWith('#')) {
+              const existing = hits.find(h => h.line === i + 1);
+              if (!existing) {
+                hits.push({ line: i + 1, text: trimmed.slice(0, 90) });
+              }
+            }
+          }
+          pattern.lastIndex = 0;
+        });
+      });
+      if (hits.length > 0) {
+        found.push({ ...rule, hits });
+      }
+    });
+
+    renderResults(found);
+
+    // Reset button
+    btn.textContent = '🔍 Scan Karo';
+    spinner.style.display = 'none';
+  }, 600);
+}
+
+function renderResults(found) {
+  const counts = { critical: 0, high: 0, medium: 0, low: 0 };
+  found.forEach(f => counts[f.sev]++);
+  const total = found.length;
+
+  // Update summary numbers
+  document.getElementById('summary-grid').style.display = 'grid';
+  document.getElementById('s-total').textContent = total;
+  document.getElementById('s-critical').textContent = counts.critical;
+  document.getElementById('s-high').textContent = counts.high;
+  document.getElementById('s-medium').textContent = counts.medium;
+  document.getElementById('s-low').textContent = counts.low;
+
+  // Status badge
+  const statusEl = document.getElementById('scan-status');
+  if (total === 0) {
+    statusEl.textContent = '✅ Safe';
+    statusEl.style.color = '#3fb950';
+  } else if (counts.critical > 0) {
+    statusEl.textContent = '🚨 Critical Issues';
+    statusEl.style.color = '#f85149';
+  } else if (counts.high > 0) {
+    statusEl.textContent = '⚠️ High Risk';
+    statusEl.style.color = '#d29922';
+  } else {
+    statusEl.textContent = '🔔 ' + total + ' Issues';
+    statusEl.style.color = '#388bfd';
+  }
+
+  document.getElementById('result-summary').textContent =
+    total === 0 ? 'Koi vulnerability nahi mili' : total + ' vulnerabilities mili — fix karo!';
+
+  const scroll = document.getElementById('results-scroll');
+
+  if (total === 0) {
+    scroll.innerHTML = `
+      <div class="safe-state">
+        <div class="safe-icon">🛡️</div>
+        <div class="safe-title">Code secure lag raha hai!</div>
+        <div class="safe-desc">Koi common vulnerability detect nahi hui. Phir bhi manual review karo aur security extensions use karo.</div>
+      </div>`;
+    return;
+  }
+
+  const sevOrder = ['critical', 'high', 'medium', 'low'];
+  const sevLabels = { critical: '🔴 Critical', high: '🟠 High', medium: '🔵 Medium', low: '🟢 Low' };
+  let html = '';
+
+  sevOrder.forEach(sev => {
+    const items = found.filter(f => f.sev === sev);
+    if (!items.length) return;
+    items.forEach((item, idx) => {
+      const uid = item.id + '_' + idx;
+      html += `
+        <div class="vuln-card">
+          <div class="vuln-card-header" onclick="toggleCard('${uid}')">
+            <span style="font-size:16px;">${item.icon}</span>
+            <span class="vuln-name">${item.name}</span>
+            <span class="sev-badge sev-${sev}">${sevLabels[sev]}</span>
+            <span class="vuln-count">${item.hits.length} hit${item.hits.length > 1 ? 's' : ''}</span>
+            <span class="chevron" id="chev-${uid}">▼</span>
+          </div>
+          <div class="vuln-body open" id="body-${uid}">
+            <div style="padding:8px 14px 6px;font-size:12px;color:#8b949e;border-bottom:1px solid #21262d;">
+              ℹ️ ${escHtml(item.desc)}
+            </div>
+            ${item.hits.map(h => `
+              <div class="hit-item">
+                <span class="line-num">Line ${h.line}</span>
+                <span class="hit-code">${escHtml(h.text)}</span>
+              </div>
+            `).join('')}
+            <div class="vuln-fix">
+              <div class="fix-label">✅ Fix Kaise Karein</div>
+              <div class="fix-text">${escHtml(item.fix)}</div>
+            </div>
+          </div>
+        </div>`;
+    });
+  });
+
+  scroll.innerHTML = html;
+}
+
+function toggleCard(uid) {
+  const body = document.getElementById('body-' + uid);
+  const chev = document.getElementById('chev-' + uid);
+  if (body.classList.contains('open')) {
+    body.classList.remove('open');
+    body.style.display = 'none';
+    chev.textContent = '▶';
+  } else {
+    body.classList.add('open');
+    body.style.display = 'block';
+    chev.textContent = '▼';
+  }
+}
+
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// Keyboard shortcut: Ctrl+Enter to scan
+document.getElementById('code-input').addEventListener('keydown', function(e) {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    scanCode();
+  }
+});
+</script>
+</body>
+</html>
